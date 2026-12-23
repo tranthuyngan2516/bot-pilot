@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.sample
+*.pem
+*.key
+credentials*.json
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+/data/articles/*
+!/data/articles/.gitkeep
+/reports/*
+!/reports/.gitkeep
