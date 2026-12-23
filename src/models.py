@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from datetime import datetime
 
 
 @dataclass(frozen=True)
@@ -39,3 +40,24 @@ class ProcessedArticle:
     filename: str
     markdown_content: str
     content_hash: str
+
+
+@dataclass(frozen=True)
+class RemoteDocument:
+    name: str
+    display_name: str | None
+    article_id: str | None
+    locale: str | None
+    content_hash: str | None
+    source_url: str | None
+    updated_at: str | None
+    state: str
+    create_time: datetime | None
+    size_bytes: int | None
+    managed_by: str | None
+
+    @property
+    def is_managed(self) -> bool:
+        return self.managed_by == "bot-pilot" and all((
+            self.article_id, self.locale, self.content_hash, self.source_url, self.updated_at,
+        ))

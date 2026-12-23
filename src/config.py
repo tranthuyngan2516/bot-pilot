@@ -21,7 +21,7 @@ class Config:
     max_retries: int
 
 
-def load_config(env_file: Path = ENV_FILE) -> Config:
+def load_config(env_file: Path = ENV_FILE, *, setup: bool = False) -> Config:
     """Read settings without modifying the process environment."""
     local = dotenv_values(env_file)
     values = {**local, **os.environ}
@@ -62,7 +62,10 @@ def load_config(env_file: Path = ENV_FILE) -> Config:
     return Config(
         gemini_api_key=api_key,
         gemini_model=setting("GEMINI_MODEL", "gemini-helium"),
-        file_search_store_name=setting("FILE_SEARCH_STORE_NAME"),
+        file_search_store_name=(
+            (values.get("FILE_SEARCH_STORE_NAME") or "").strip()
+            if setup else setting("FILE_SEARCH_STORE_NAME")
+        ),
         zendesk_base_url=base_url.rstrip("/"),
         zendesk_locale=setting("ZENDESK_LOCALE", "en-us"),
         request_timeout=integer("REQUEST_TIMEOUT", "30", 1),
