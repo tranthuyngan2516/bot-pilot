@@ -1,0 +1,19 @@
+# Allow only the one-shot sync runtime and its prompt into the build context.
+# Excludes .env*, .venv, .git, editor files, caches, tests, generated data,
+# local reports, evaluation artifacts, documentation and .DS_Store.
+**
+!requirements.txt
+!main.py
+!src/
+src/**
+!src/__init__.py
+!src/config.py
+!src/file_store.py
+!src/gemini_client.py
+!src/models.py
+!src/processor.py
+!src/scraper.py
+!src/sync_service.py
+!prompts/
+prompts/**
+!prompts/system_prompt.txt

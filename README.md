@@ -44,6 +44,46 @@ python -m pytest -q
 
 Tests use temporary settings and require no credentials.
 
+## Docker
+
+Build from the repository root. Docker selects the native Linux architecture.
+The image runs `python main.py` once as UID/GID 1000 and returns its exit code.
+
+```sh
+docker build -t bot-pilot:local .
+docker run --rm --env-file .env bot-pilot:local --dry-run
+```
+
+The preview reads Zendesk and the existing Gemini store. To keep its JSON
+report after the container exits, mount a writable host directory.
+
+```sh
+mkdir -p reports
+docker run --rm --env-file .env \
+  -v "$PWD/reports:/app/reports" \
+  bot-pilot:local --dry-run
+```
+
+On Linux, if the host directory belongs to a different non-root user, add
+`--user "$(id -u):$(id -g)"` before the image name to run as its owner.
+
+Use plain `NAME=value` lines in the local `.env` file. Alternatively, with
+`API_KEY` and `FILE_SEARCH_STORE_NAME` already exported in your shell, pass
+both by name. The store value must be the existing `fileSearchStores/...`
+resource name. No credentials are needed at build time.
+
+```sh
+docker run --rm -e API_KEY -e FILE_SEARCH_STORE_NAME bot-pilot:local --dry-run
+```
+
+Omitting `--dry-run` applies changes, including uploads and cleanup of
+superseded managed documents. `MAX_UPLOADS_PER_RUN` defaults to 30 attempts.
+Setting it to 0 removes the application limit.
+
+```sh
+docker run --rm --env-file .env bot-pilot:local
+```
+
 ## Configuration
 
 Set `GEMINI_API_KEY` and `FILE_SEARCH_STORE_NAME` before calling
