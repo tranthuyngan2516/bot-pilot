@@ -1,60 +1,96 @@
+
 # BotPilot
 
-BotPilot converts OptiSigns Help Center articles to Markdown and syncs changes
-to Gemini File Search. It compares SHA-256 hashes by article ID and locale,
-verifies replacements before cleanup and retains articles missing from the source.
+An automated knowledge synchronization pipeline and RAG assistant for the OptiSigns Help Center, powered by Gemini File Search.
 
-## Docker · one synchronization per run
+## Features
 
-Export your Gemini key as `API_KEY` in the shell. The second command runs a
-**real sync** with up to 30 upload attempts. Docker treats `main.py` as the image tag.
+- Collects Zendesk articles and converts HTML to Markdown.
+- Uses SHA-256 hashes to detect content changes and skip unchanged articles.
+- Verifies new document versions before removing old versions.
+- Answers support questions with verified source citations.
+- Runs daily through GitHub Actions.
 
-```sh
+
+## Getting Started
+
+Requires Python 3.12 and a Gemini API key.
+
+```bash
+git clone https://github.com/tranthuyngan2516/bot-pilot.git
+cd bot-pilot
+```
+
+### macOS / Linux
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+cp -n .env.sample .env
+```
+
+### Windows (CMD)
+
+```cmd
+py -3.12 -m venv .venv
+.venv\Scripts\activate.bat
+copy .env.sample .env
+```
+
+### Configuration
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+Set `GEMINI_API_KEY` in `.env`, then initialize the knowledge base:
+
+```bash
+python -m src.verify_store setup
+python -m src.verify_store verify
+```
+
+The second command ensures the YouTube sample article is indexed.
+
+
+## Run Locally
+
+```bash
+# Preview synchronization
+python main.py --dry-run
+
+# Synchronize articles
+python main.py
+
+# Ask the assistant
+python -m src.chatbot "How do I add a YouTube video?"
+```
+
+Synchronization allows up to 30 upload attempts per run. Subsequent runs continue indexing remaining articles. Answers depend on the available indexed content.
+
+## Docker
+
+Set and export `API_KEY` in your shell before running:
+
+```bash
 docker build -t main.py .
 docker run --rm -e API_KEY main.py
 ```
 
-With only `API_KEY`, BotPilot reuses the unique `bot-pilot-knowledge-base`
-store or creates it if absent. Multiple matches stop the run. Run initial
-setup serially to avoid concurrent creation. An explicit store takes precedence.
+The container creates or reuses the BotPilot knowledge base, performs one synchronization and exits. A successful run returns exit code `0`.
 
-## Local setup · Python 3.12
+## Daily Synchronization
 
-```sh
-python3.12 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-python -m pytest -q
-cp -n .env.sample .env
-```
+Scheduled at **07:15 AM (UTC+7)** through GitHub Actions.
 
-Set `GEMINI_API_KEY` in `.env` or keep `API_KEY` exported. For a fresh project,
-`python -m src.verify_store setup` finds or creates the store and saves its name
-in `.env`. Alternatively set `FILE_SEARCH_STORE_NAME=fileSearchStores/...` yourself.
-Previews require a configured store. For Docker with an exported key, also pass `-e API_KEY`.
+- [Daily job logs](https://github.com/tranthuyngan2516/bot-pilot/actions/workflows/daily-sync.yml)
+- [Verified manual dry run](https://github.com/tranthuyngan2516/bot-pilot/actions/runs/51541770935)
+- [Configuration and operations](docs/operations.md)
 
-```sh
-docker run --rm --env-file .env main.py --dry-run
-python main.py --dry-run
-python main.py
-python -m src.chatbot "How do I add a YouTube video?"
-```
+## Assistant Demo
 
-## Daily job and evidence
+![Assistant answering a YouTube support question with a verified citation](docs/screenshots/01-chatbot-youtube-sanity-check.png)
 
-[Actions logs](https://github.com/tranthuyngan2516/bot-pilot/actions/workflows/daily-sync.yml)
-· [Successful manual preview](https://github.com/tranthuyngan2516/bot-pilot/actions/runs/51541770935)
-· [Setup and artifacts](docs/operations.md)
+The demonstration uses 32 indexed articles. Documents are configured with a maximum chunk size of 512 tokens and 64 overlapping tokens. The exact indexed chunk count is unavailable through the SDK.
 
-The daily real sync at 00:15 UTC (07:15 Vietnam) requires both repository secrets
-`GEMINI_API_KEY` and `FILE_SEARCH_STORE_NAME`. The linked preview verifies manual execution only.
-
-Gemini splits Markdown on whitespace into chunks of up to 512 tokens with
-up to 64 overlapping tokens to retain context across steps. The SDK reports
-document counts but exposes no exact indexed chunk count.
-
-[API/CLI evaluation](evaluation/README.md) uses a fixed 32-document sample.
-Fresh runs may index different articles. AI Studio screenshot pending.
-### Assistant Demo
-
-![BotPilot answering a YouTube support question with a verified citation](docs/screenshots/01-chatbot-youtube-sanity-check.png)
+See the [evaluation report](evaluation/README.md) for results and limitations.
