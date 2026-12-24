@@ -25,7 +25,6 @@ class Config:
 
 
 def load_config(env_file: Path = ENV_FILE, *, setup: bool = False) -> Config:
-    """Read settings without modifying the process environment."""
     local = dotenv_values(env_file)
     values = {**local, **os.environ}
 

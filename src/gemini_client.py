@@ -19,7 +19,6 @@ def sdk_call(action: str):
     except GeminiError:
         raise
     except Exception:
-        # SDK/transport errors may contain request headers or query strings.
         raise GeminiError(f"Gemini {action} failed") from None
 
 

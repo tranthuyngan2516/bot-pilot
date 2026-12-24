@@ -42,7 +42,6 @@ def current(doc: RemoteDocument, article: ProcessedArticle) -> bool:
 
 
 def resource(value):
-    # Never include arbitrary transport error text in a report.
     return value if value and re.fullmatch(r"[A-Za-z0-9_./-]+", value) else None
 
 
@@ -81,7 +80,6 @@ class Reconciler:
 
         matches = [d for d in versions if current(d, article)]
         if matches:
-            # Prefer the newest source timestamp, breaking ties by resource name.
             keep = max(matches, key=lambda d: timestamp(d.updated_at))
             if any(d.name != keep.name and timestamp(d.updated_at) > source_time for d in matches):
                 return ArticleOutcome(*key, "version_conflict", "Newer duplicate versions",

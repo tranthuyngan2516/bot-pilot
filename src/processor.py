@@ -38,7 +38,6 @@ def _destination(base: str, value: str, *, image: bool = False) -> str:
 
 class _Converter(MarkdownConverter):
     def convert_pre(self, el, text, parent_tags):
-        # A longer fence keeps literal backticks inside the code block.
         for br in el.find_all("br"):
             br.replace_with("\n")
         code = el.get_text()
@@ -126,7 +125,6 @@ def process_article(article: RawArticle) -> ProcessedArticle:
 
 
 def write_article(article: ProcessedArticle, output_dir: Path) -> Path:
-    """Atomically replace a single document within the caller's directory."""
     if article.filename != _filename(article.article_id, article.title):
         raise ValueError("Invalid article filename")
     directory = Path(output_dir)

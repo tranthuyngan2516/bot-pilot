@@ -34,7 +34,6 @@ def _answer_parts(result):
     steps = _field(result, "steps")
     parts = _field(result, "outputs")
     if steps:
-        # Ignore earlier turns, tool results, thoughts and pre-search text.
         last = next((s for s in reversed(steps) if _field(s, "type") != "thought"), None)
         if _field(last, "type") != "model_output" or _field(last, "error"):
             raise GeminiError("Missing final model output")
@@ -90,7 +89,6 @@ def _resolve(annotation, documents: list[RemoteDocument], config: Config) -> str
 
 
 def _links_verified(text: str, articles: list[str]) -> bool:
-    # A functional link is allowed in prose, never as evidence on an Article URL line.
     for line in text.splitlines():
         citation = ARTICLE_LINE.match(line)
         links = [url.rstrip(".,;") for url in LINK.findall(line)]

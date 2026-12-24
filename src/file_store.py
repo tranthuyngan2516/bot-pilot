@@ -32,7 +32,6 @@ class UploadError(GeminiError):
 
 
 def setup_store(client: genai.Client) -> str:
-    """Reuse the unique BotPilot store or create it once if absent."""
     stores = client.file_search_stores
     with sdk_call("store discovery"):
         matches = [s for s in stores.list() if s.display_name == DISPLAY_NAME]
@@ -98,11 +97,9 @@ class FileStore:
 
     def list_documents(self) -> list[RemoteDocument]:
         with sdk_call("document listing"):
-            # SDK Pager iteration fetches subsequent pages automatically.
             return [self._remote(doc) for doc in self.documents.list(parent=self.name)]
 
     def inventory(self) -> list[RemoteDocument]:
-        """Cross-check the fully consumed pager against the store totals."""
         docs = self.list_documents()
         with sdk_call("inventory verification"):
             store = self.stores.get(name=self.name)
