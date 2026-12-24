@@ -19,6 +19,7 @@ class Config:
     zendesk_locale: str
     request_timeout: int
     max_retries: int
+    max_uploads_per_run: int = 30
 
 
 def load_config(env_file: Path = ENV_FILE, *, setup: bool = False) -> Config:
@@ -69,5 +70,6 @@ def load_config(env_file: Path = ENV_FILE, *, setup: bool = False) -> Config:
         zendesk_base_url=base_url.rstrip("/"),
         zendesk_locale=setting("ZENDESK_LOCALE", "en-us"),
         request_timeout=integer("REQUEST_TIMEOUT", "30", 1),
+        max_uploads_per_run=integer("MAX_UPLOADS_PER_RUN", "30", 0),
         max_retries=integer("MAX_RETRIES", "3", 0),
     )

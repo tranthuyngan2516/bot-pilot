@@ -61,3 +61,24 @@ class RemoteDocument:
         return self.managed_by == "bot-pilot" and all((
             self.article_id, self.locale, self.content_hash, self.source_url, self.updated_at,
         ))
+
+
+@dataclass
+class ArticleOutcome:
+    article_id: str
+    locale: str
+    status: str
+    error: str | None = None
+    operation_name: str | None = None
+    document_name: str | None = None
+
+
+@dataclass(frozen=True)
+class ChatResponse:
+    question: str
+    answer: str
+    citations: tuple[str, ...]
+    grounded: bool
+    duration_seconds: float
+    token_usage: dict[str, int] | None
+    file_references: tuple[dict[str, str], ...]

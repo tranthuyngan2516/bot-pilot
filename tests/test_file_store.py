@@ -174,3 +174,17 @@ def test_existing_hash(store):
     store.documents.list.return_value = [document()]
     verify(store, ARTICLE)
     store.stores.upload_to_file_search_store.assert_not_called()
+
+
+def test_incomplete_inventory(store):
+    store.stores.get.return_value.active_documents_count = 2
+    store.documents.list.return_value = [document()]
+    with pytest.raises(GeminiError, match="inventory"):
+        store.inventory()
+
+
+def test_duplicate_inventory_resource(store):
+    store.stores.get.return_value.active_documents_count = 2
+    store.documents.list.return_value = [document(), document()]
+    with pytest.raises(GeminiError, match="inventory"):
+        store.inventory()

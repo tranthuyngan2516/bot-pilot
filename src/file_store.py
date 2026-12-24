@@ -5,6 +5,7 @@ import io
 import math
 import re
 import time
+from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
@@ -24,6 +25,7 @@ FIELDS = ("article_id", "locale", "content_hash", "source_url", "updated_at")
 
 class UploadError(GeminiError):
     def __init__(self, reason, operation_name=None, document_name=None):
+        self.confirmed_failure = reason in {"Operation failed", "STATE_FAILED"}
         self.operation_name = operation_name
         self.document_name = document_name
         super().__init__(f"{reason} (operation={operation_name}, document={document_name})")
@@ -98,6 +100,21 @@ class FileStore:
         with sdk_call("document listing"):
             # SDK Pager iteration fetches subsequent pages automatically.
             return [self._remote(doc) for doc in self.documents.list(parent=self.name)]
+
+    def inventory(self) -> list[RemoteDocument]:
+        """Cross-check the fully consumed pager against the store totals."""
+        docs = self.list_documents()
+        with sdk_call("inventory verification"):
+            store = self.stores.get(name=self.name)
+            counts = Counter(doc.state for doc in docs)
+            if (store.name != self.name or store.display_name != DISPLAY_NAME
+                    or store.embedding_model != MODEL
+                    or len({doc.name for doc in docs}) != len(docs)
+                    or counts["STATE_ACTIVE"] != (store.active_documents_count or 0)
+                    or counts["STATE_PENDING"] != (store.pending_documents_count or 0)
+                    or counts["STATE_FAILED"] != (store.failed_documents_count or 0)):
+                raise GeminiError("Inconsistent remote inventory")
+        return docs
 
     def get_document(self, name: str) -> RemoteDocument:
         self._validate(name)

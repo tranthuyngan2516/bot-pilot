@@ -63,3 +63,19 @@ def test_invalid_setting(env_file, monkeypatch, name, value):
     monkeypatch.setenv(name, value)
     with pytest.raises(ValueError, match=name):
         load_config(env_file)
+
+
+@pytest.mark.parametrize("value,expected", [(None, 30), ("0", 0), ("7", 7)])
+def test_upload_limit(env_file, monkeypatch, value, expected):
+    monkeypatch.setenv("API_KEY", "test-value")
+    if value is not None:
+        monkeypatch.setenv("MAX_UPLOADS_PER_RUN", value)
+    assert load_config(env_file).max_uploads_per_run == expected
+
+
+@pytest.mark.parametrize("value", ["-1", "abc", "1.5"])
+def test_invalid_upload_limit(env_file, monkeypatch, value):
+    monkeypatch.setenv("API_KEY", "test-value")
+    monkeypatch.setenv("MAX_UPLOADS_PER_RUN", value)
+    with pytest.raises(ValueError, match="MAX_UPLOADS_PER_RUN"):
+        load_config(env_file)
