@@ -55,3 +55,6 @@ document counts but exposes no exact indexed chunk count.
 
 [API/CLI evaluation](evaluation/README.md) uses a fixed 32-document sample.
 Fresh runs may index different articles. AI Studio screenshot pending.
+### Assistant Demo
+
+![BotPilot answering a YouTube support question with a verified citation](docs/screenshots/01-chatbot-youtube-sanity-check.png)
