@@ -60,7 +60,7 @@ def test_request_and_response(sdk):
     sdk.interactions.create.assert_called_once_with(
         model=CONFIG.gemini_model, input=QUESTION, system_instruction=INSTRUCTION,
         tools=[{"type": "file_search", "file_search_store_names": [STORE]}],
-        timeout=15, automatic_continuation=False,
+        timeout=45, automatic_continuation=False, generation_config={"thinking_level": "low"},
     )
     assert result.question == QUESTION and result.answer == "Open Apps."
     assert result.grounded and result.citations == (DOC.source_url,)
@@ -211,3 +211,83 @@ def test_evaluation_stops_on_rate_limit(sdk, tmp_path, monkeypatch):
     assert sdk.interactions.create.call_args.kwargs["input"] == QUESTION
     saved = next((tmp_path / "reports").glob("*.json")).read_text()
     assert "rate limit" in saved and CONFIG.gemini_api_key not in saved
+
+
+def test_pairing_portal_is_functional_not_an_article(sdk, capsys):
+    text = ("Sign in at [app.optisigns.com](https://app.optisigns.com/) and choose Screens."
+            f"\n\nArticle URL: {DOC.source_url}")
+    result = ask(sdk, response(CITE, text=text))
+    assert result.grounded and result.citations == (DOC.source_url,)
+    assert result.answer == text
+    with patch("src.chatbot.load_config", return_value=CONFIG), patch(
+            "src.chatbot.create_client", return_value=sdk):
+        assert main([QUESTION]) == 0
+    output = capsys.readouterr().out
+    assert "https://app.optisigns.com/" in output and output.count("Article URL:") == 1
+
+
+@pytest.mark.parametrize("link", [
+    "https://app.optisigns.com.evil.example/", "https://app.optisigns.com@evil.example",
+    "https://app.optisigns.com/?next=https://example.org", "http://app.optisigns.com/",
+    "https://app.optisigns.com:8080/", "https://app.optisigns.com/unknown",
+    "https://example.org/unknown", "javascript:alert(1)", "//external.example",
+    f"{BASE}/hc/en-us/articles/999-Fake", f"{BASE}/hc/en-us/articles/1-Invented",
+])
+def test_reject_untrusted_destination_with_valid_annotation(sdk, link):
+    result = ask(sdk, response(CITE, text=f"See [link]({link})\nArticle URL: {DOC.source_url}"))
+    assert result.citations == (DOC.source_url,)
+    assert not result.grounded
+
+
+def test_only_verified_article_urls_can_be_citations(sdk):
+    for url in ("https://app.optisigns.com/", BASE + "/hc/en-us/articles/321-Fake"):
+        assert not ask(sdk, response(CITE, text=f"Pair your screen.\nArticle URL: {url}")).grounded
+    result = ask(sdk, response(text="Open https://app.optisigns.com/"))
+    assert not result.grounded and not result.citations
+
+
+def test_duplicate_references_are_not_extra_articles(sdk):
+    result = ask(sdk, response(CITE, CITE, CITE))
+    assert result.grounded and result.citations == (DOC.source_url,)
+    assert len(result.file_references) == 1
+
+
+def test_inventory_once_and_timing_breakdown(sdk):
+    with patch("src.chatbot.FileStore") as store, patch(
+        "src.chatbot.time.monotonic", side_effect=[0, 1, 3, 4, 10, 11, 12, 16, 17]
+    ):
+        store.return_value.inventory.return_value = [DOC]
+        sdk.interactions.create.return_value = response(CITE)
+        bot = Chatbot(CONFIG, sdk)
+        first = bot.ask(QUESTION)
+        second = bot.ask(QUESTION)
+        store.return_value.inventory.assert_called_once()
+    assert first.inventory_seconds == second.inventory_seconds == 3
+    assert bot.store_lookup_seconds == 1
+    assert first.generation_seconds == 6 and first.validation_seconds == 1
+    assert first.duration_seconds == 7 and second.duration_seconds == 5
+
+
+def test_benchmark_does_not_retry_transient_errors(sdk):
+    from evaluation.benchmark import _error_type
+
+    config = replace(CONFIG, max_retries=0, request_timeout=45)
+    error = RuntimeError("sensitive")
+    error.status_code = 503
+    sdk.interactions.create.side_effect = error
+    with pytest.raises(GeminiError) as exc:
+        Chatbot(config, sdk, thinking_level="low").ask(QUESTION)
+    assert _error_type(exc.value) == "http_503"
+    sdk.interactions.create.assert_called_once()
+    args = sdk.interactions.create.call_args.kwargs
+    assert args["timeout"] == 45 and args["automatic_continuation"] is False
+    assert args["generation_config"] == {"thinking_level": "low"}
+
+
+def test_chat_settings_independent_of_sync(sdk):
+    bot = Chatbot(replace(CONFIG, chatbot_timeout=42, gemini_thinking_level="medium"), sdk)
+    sdk.interactions.create.return_value = response(CITE)
+    bot.ask(QUESTION)
+    params = sdk.interactions.create.call_args.kwargs
+    assert params["timeout"] == 42 and CONFIG.request_timeout == 15
+    assert params["generation_config"] == {"thinking_level": "medium"}

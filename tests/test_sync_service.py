@@ -217,7 +217,7 @@ def test_preview_and_report(store, tmp_path):
 @pytest.mark.parametrize("failure", [True, False])
 def test_exit_code(monkeypatch, tmp_path, store, failure):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(main, "load_config", lambda: CONFIG)
+    monkeypatch.setattr(main, "load_config", lambda **kwargs: CONFIG)
     monkeypatch.setattr(main, "sync", lambda config, **kw: sync(config, store=store, **kw))
     if failure:
         store.inventory.side_effect = RuntimeError()
@@ -260,3 +260,36 @@ def test_incorrect_uploaded_hash_preserves_old(store):
     store.upload_document.side_effect = lambda *args: remote(content_hash="b"*64)
     assert sync(CONFIG, store=store)["counts"]["uncertain"] == 1
     store.delete_document.assert_not_called()
+
+
+@pytest.mark.parametrize("key, args, name, expected", [
+    ("API_KEY", [], "", 0),
+    ("API_KEY", [], "fileSearchStores/configured", 0),
+    ("API_KEY", ["--dry-run"], "", 1),
+    ("GEMINI_API_KEY", [], "", 1),
+])
+def test_store_bootstrap(monkeypatch, tmp_path, store, key, args, name, expected):
+    from contextlib import nullcontext
+    from src.config import load_config
+
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("API_KEY", raising=False)
+    monkeypatch.setenv(key, "dummy")
+    monkeypatch.setenv("FILE_SEARCH_STORE_NAME", name)
+    monkeypatch.setattr(main, "load_config", lambda **kw: load_config(tmp_path / ".env", **kw))
+    monkeypatch.setattr(main, "write_report", Mock())
+    client = Mock()
+    setup = Mock(return_value="fileSearchStores/discovered")
+    opened = Mock(return_value=store)
+    monkeypatch.setattr("src.sync_service.create_client", lambda config: nullcontext(client))
+    monkeypatch.setattr("src.sync_service.setup_store", setup)
+    monkeypatch.setattr("src.sync_service.FileStore", opened)
+    assert main.main(args) == expected
+    if expected or name:
+        setup.assert_not_called()
+    else:
+        setup.assert_called_once_with(client)
+    if expected:
+        opened.assert_not_called()
+    else:
+        opened.assert_called_once_with(client, name or setup.return_value)

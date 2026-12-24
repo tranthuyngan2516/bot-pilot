@@ -82,3 +82,6 @@ class ChatResponse:
     duration_seconds: float
     token_usage: dict[str, int] | None
     file_references: tuple[dict[str, str], ...]
+    inventory_seconds: float
+    generation_seconds: float
+    validation_seconds: float

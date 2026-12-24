@@ -1,6 +1,7 @@
 """Run one BotPilot synchronization or preview with --dry-run."""
 
 import argparse
+import os
 import sys
 
 from src.config import load_config
@@ -12,7 +13,10 @@ def main(argv=None) -> int:
     parser.add_argument("--dry-run", action="store_true", help="Preview without uploads or deletions")
     args = parser.parse_args(argv)
     try:
-        config = load_config()
+        # Only an API_KEY-only real run opts into first-use store discovery.
+        bootstrap = (not args.dry_run and bool(os.getenv("API_KEY", "").strip())
+                     and not os.getenv("GEMINI_API_KEY", "").strip())
+        config = load_config(setup=bootstrap)
     except Exception:
         print("Invalid BotPilot configuration", file=sys.stderr)
         return 1

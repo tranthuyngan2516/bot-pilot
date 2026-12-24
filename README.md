@@ -1,9 +1,22 @@
 # BotPilot
 
-BotPilot syncs OptiSigns Help Center articles to a Gemini File Search Store.
-It converts HTML to Markdown, compares content hashes and verifies each new
-document before cleaning up older versions. A missing source article is
-reported and retained.
+BotPilot converts OptiSigns Help Center articles to Markdown and syncs changes
+to Gemini File Search. It compares SHA-256 hashes by article ID and locale,
+verifies replacements before cleanup and retains articles missing from the source.
+
+## Docker · one synchronization per run
+
+Export your Gemini key as `API_KEY` in the shell. The second command runs a
+**real sync** with up to 30 upload attempts. Docker treats `main.py` as the image tag.
+
+```sh
+docker build -t main.py .
+docker run --rm -e API_KEY main.py
+```
+
+With only `API_KEY`, BotPilot reuses the unique `bot-pilot-knowledge-base`
+store or creates it if absent. Multiple matches stop the run. Run initial
+setup serially to avoid concurrent creation. An explicit store takes precedence.
 
 ## Local setup · Python 3.12
 
@@ -15,33 +28,30 @@ python -m pytest -q
 cp -n .env.sample .env
 ```
 
-Tests use mocks. For a preview, set `GEMINI_API_KEY` (or `API_KEY`) and
-`FILE_SEARCH_STORE_NAME` in your local `.env`. Use the existing
-`fileSearchStores/...` resource name. Keep credentials out of Git.
+Set `GEMINI_API_KEY` in `.env` or keep `API_KEY` exported. For a fresh project,
+`python -m src.verify_store setup` finds or creates the store and saves its name
+in `.env`. Alternatively set `FILE_SEARCH_STORE_NAME=fileSearchStores/...` yourself.
+Previews require a configured store. For Docker with an exported key, also pass `-e API_KEY`.
 
 ```sh
-docker build -t bot-pilot:local .
-docker run --rm --env-file .env bot-pilot:local --dry-run
+docker run --rm --env-file .env main.py --dry-run
+python main.py --dry-run
+python main.py
+python -m src.chatbot "How do I add a YouTube video?"
 ```
 
-The Python equivalent is `python main.py --dry-run`. Omit `--dry-run` to
-apply changes. See [Docker and configuration](docs/operations.md#docker).
+## Daily job and evidence
 
-## Daily synchronization
+[Actions logs](https://github.com/tranthuyngan2516/bot-pilot/actions/workflows/daily-sync.yml)
+· [Successful manual preview](https://github.com/tranthuyngan2516/bot-pilot/actions/runs/51541770935)
+· [Setup and artifacts](docs/operations.md)
 
-[GitHub Actions](.github/workflows/daily-sync.yml) schedules a **real sync**
-daily at 00:15 UTC (07:15 Vietnam time), with 30 upload attempts by default.
+The daily real sync at 00:15 UTC (07:15 Vietnam) requires both repository secrets
+`GEMINI_API_KEY` and `FILE_SEARCH_STORE_NAME`. The linked preview verifies manual execution only.
 
-1. Under **Settings → Secrets and variables → Actions**, add repository secrets
-   `GEMINI_API_KEY` and `FILE_SEARCH_STORE_NAME`.
-2. Open **Actions → Daily BotPilot sync → Run workflow** on the default branch.
-   Leave the preview box checked for a dry run or clear it to sync.
-3. Open a manual or scheduled run for the summary, **sync** job logs and
-   downloadable JSON under **Artifacts**. See [operating instructions](docs/operations.md).
+Gemini splits Markdown on whitespace into chunks of up to 512 tokens with
+up to 64 overlapping tokens to retain context across steps. The SDK reports
+document counts but exposes no exact indexed chunk count.
 
-## Verification
-
-The [initial 32 articles](docs/2026-12-23/indexed-articles.csv) include a
-manually selected batch run with a temporary execution copy. See the
-[selection details](docs/operations.md#live-verification-on-2026-12-23)
-and [historical reports](docs/2026-12-23/execution-reports.json).
+[API/CLI evaluation](evaluation/README.md) uses a fixed 32-document sample.
+Fresh runs may index different articles. AI Studio screenshot pending.

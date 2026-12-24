@@ -1,0 +1,18 @@
+{
+  "started_at": "2026-12-24T07:31:34.576637+00:00",
+  "model": "gemini-helium",
+  "prompt_sha256": "11ac47018254fd326aa4b1c4c2613a072772b63dfc2eacd7ecfb0367212296c7",
+  "inventory_size": 32,
+  "results": [
+    {
+      "id": "youtube",
+      "question": "How do I add a YouTube video?",
+      "expected": "Open Files/Assets, then Apps, choose YouTube, paste a public or unlisted video URL and save. Optionally assign the saved asset to a screen, playlist or schedule.",
+      "reference_id": "360051014713",
+      "reference_hash": "88c1d93be17198a851afbd756f12eecbf28ad05e605c63f4de48296fb4662f1c",
+      "error": "Gemini rate limit reached. Try again later.",
+      "duration_seconds": 1.0685525420121849
+    }
+  ],
+  "last_response_at": "2026-12-24T07:31:35.647423+00:00"
+}

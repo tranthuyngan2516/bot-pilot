@@ -12,7 +12,7 @@ from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 from src.config import Config
-from src.file_store import FileStore, UploadError
+from src.file_store import FileStore, UploadError, setup_store
 from src.gemini_client import create_client
 from src.models import ArticleOutcome, ProcessedArticle, RemoteDocument
 from src.processor import process_article, write_article
@@ -165,7 +165,10 @@ def sync(config: Config, *, store: FileStore | None = None, dry_run=False) -> di
         with ExitStack() as stack:
             if store is None:
                 client = stack.enter_context(create_client(config))
-                store = FileStore(client, config.file_search_store_name)
+                name = config.file_search_store_name
+                if not name and not dry_run:
+                    name = setup_store(client)
+                store = FileStore(client, name)
             docs = store.inventory()
             report["remote_before"] = len(docs)
             groups = defaultdict(list)

@@ -188,3 +188,11 @@ def test_duplicate_inventory_resource(store):
     store.documents.list.return_value = [document(), document()]
     with pytest.raises(GeminiError, match="inventory"):
         store.inventory()
+
+
+def test_ambiguous_store_never_creates(client):
+    stores = client.file_search_stores
+    stores.list.return_value = [stores.get.return_value, stores.get.return_value]
+    with pytest.raises(GeminiError, match="Multiple"):
+        setup_store(client)
+    stores.create.assert_not_called()

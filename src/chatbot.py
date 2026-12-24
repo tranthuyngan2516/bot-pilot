@@ -14,6 +14,9 @@ from src.gemini_client import GeminiError, create_client
 from src.models import ChatResponse, RemoteDocument
 
 PROMPT = Path(__file__).resolve().parents[1] / "prompts" / "system_prompt.txt"
+PORTAL_LINKS = {"https://app.optisigns.com", "https://app.optisigns.com/"}
+ARTICLE_LINE = re.compile(r"(?im)^[ \t]*(?:[-*•]\s*)?\**article\s+url\s*:(.*)$")
+LINK = re.compile(r"(?i)(?:[a-z][a-z0-9+.-]*://|//|www\.|javascript:|data:|fileSearchStores/)[^\s<>\])]+")
 TOKEN_FIELDS = ("total_input_tokens", "total_output_tokens", "total_tokens",
                 "total_thought_tokens", "total_tool_use_tokens", "total_cached_tokens")
 
@@ -86,6 +89,19 @@ def _resolve(annotation, documents: list[RemoteDocument], config: Config) -> str
     return None
 
 
+def _links_verified(text: str, articles: list[str]) -> bool:
+    # A functional link is allowed in prose, never as evidence on an Article URL line.
+    for line in text.splitlines():
+        citation = ARTICLE_LINE.match(line)
+        links = [url.rstrip(".,;") for url in LINK.findall(line)]
+        if citation and not links:
+            return False
+        for url in links:
+            if url not in articles and (citation or url not in PORTAL_LINKS):
+                return False
+    return True
+
+
 def _parse(result, documents, config):
     text, annotations = _answer_parts(result)
     urls, references = [], []
@@ -105,39 +121,44 @@ def _parse(result, documents, config):
         elif url not in urls:
             urls.append(url)
 
-    # The model's URL lines are untrusted. The CLI prints verified metadata only.
-    for link in re.findall(r"https?://[^\s<>\])]+", text, flags=re.I):
-        if link.rstrip(".,;") not in urls:
-            unresolved = True
+    grounded = bool(urls) and not unresolved and _links_verified(text, urls)
     if not _display_text(text) or (config.gemini_api_key and config.gemini_api_key in text):
         raise GeminiError("Empty or invalid Gemini answer")
     usage = _field(result, "usage")
     tokens = {k: value for k in TOKEN_FIELDS
               if type(value := _field(usage, k)) is int and value >= 0}
-    return text, tuple(urls[:3]), bool(urls) and not unresolved, tokens or None, tuple(references)
+    return text, tuple(urls[:3]), grounded, tokens or None, tuple(references)
 
 
 def _display_text(text: str) -> str:
     """Preserve the original response for evaluation but display only verified links."""
-    text = re.sub(r"(?im)^\s*(?:[-*•]\s*)?\**article\s+url\s*:.*$", "", text)
-    text = re.sub(r"\[([^]]+)\]\([^)]+\)", r"\1", text)
-    text = re.sub(r"(?i)<?(?:https?://|fileSearchStores/)[^\s>]+>?", "", text).strip()
-    return text
+    text = ARTICLE_LINE.sub("", text)
+    text = re.sub(r"\[([^]]+)\]\(([^)]+)\)",
+                  lambda m: m[2] if m[2] in PORTAL_LINKS else m[1], text)
+    return LINK.sub(lambda m: m[0] if m[0].rstrip(".,;") in PORTAL_LINKS else "", text).strip()
 
 
 class Chatbot:
     """Reuse one verified inventory snapshot for a short question session."""
 
-    def __init__(self, config: Config, client: genai.Client):
+    def __init__(self, config: Config, client: genai.Client, *, thinking_level: str | None = None):
         self.config = config
         self.client = client
+        self.thinking_level = thinking_level or config.gemini_thinking_level
         self.instruction = PROMPT.read_text(encoding="utf-8")
-        self.documents = FileStore(client, config.file_search_store_name).inventory()
+        started = time.monotonic()
+        store = FileStore(client, config.file_search_store_name)
+        self.store_lookup_seconds = time.monotonic() - started
+        self.documents = store.inventory()
+        self.inventory_seconds = time.monotonic() - started
         if not any(d.is_managed and d.state == "STATE_ACTIVE" for d in self.documents):
             raise GeminiError("No active BotPilot documents available")
 
     def _generate(self, question: str):
         config = self.config
+        options = {}
+        if self.thinking_level is not None:
+            options["generation_config"] = {"thinking_level": self.thinking_level}
         for attempt in range(1 + min(config.max_retries, 1)):
             try:
                 return self.client.interactions.create(
@@ -146,8 +167,9 @@ class Chatbot:
                     input=question,
                     tools=[{"type": "file_search",
                             "file_search_store_names": [config.file_search_store_name]}],
-                    timeout=config.request_timeout,
+                    timeout=config.chatbot_timeout,
                     automatic_continuation=False,
+                    **options,
                 )
             except Exception as exc:
                 status = getattr(exc, "status_code", None) or getattr(exc, "code", None)
@@ -165,11 +187,18 @@ class Chatbot:
             raise ValueError("A nonempty question is required")
         started = time.monotonic()
         result = self._generate(question)
+        generated = time.monotonic()
         try:
             answer, urls, grounded, tokens, refs = _parse(result, self.documents, self.config)
         except (ValueError, TypeError, AttributeError):
             raise GeminiError("Malformed Gemini response") from None
-        return ChatResponse(question, answer, urls, grounded, time.monotonic() - started, tokens, refs)
+        finished = time.monotonic()
+        return ChatResponse(
+            question, answer, urls, grounded, finished - started, tokens, refs,
+            inventory_seconds=self.inventory_seconds,
+            generation_seconds=generated - started,
+            validation_seconds=finished - generated,
+        )
 
 
 def main(argv=None) -> int:
@@ -188,13 +217,19 @@ def main(argv=None) -> int:
     except Exception:
         print("Could not initialize or run OptiBot", file=sys.stderr)
         return 1
-    print(_display_text(response.answer))
-    for url in response.citations:
-        print("Article URL:", url)
+    print(render_response(response))
+    return 0
+
+
+def render_response(response: ChatResponse) -> str:
+    lines = [_display_text(response.answer)]
+    lines.extend(f"Article URL: {url}" for url in response.citations)
     status = "grounded" if response.grounded else "unverified"
     tokens = (response.token_usage or {}).get("total_tokens", "unavailable")
-    print(f"[{status} | {response.duration_seconds:.2f}s | tokens {tokens}]")
-    return 0
+    lines.append(f"[{status} | inventory {response.inventory_seconds:.2f}s | "
+                 f"interaction {response.generation_seconds:.2f}s | "
+                 f"validation {response.validation_seconds:.3f}s | tokens {tokens}]")
+    return "\n".join(lines)
 
 
 if __name__ == "__main__":

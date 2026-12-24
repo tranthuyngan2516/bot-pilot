@@ -39,6 +39,8 @@ def _destination(base: str, value: str, *, image: bool = False) -> str:
 class _Converter(MarkdownConverter):
     def convert_pre(self, el, text, parent_tags):
         # A longer fence keeps literal backticks inside the code block.
+        for br in el.find_all("br"):
+            br.replace_with("\n")
         code = el.get_text()
         fence = "`" * max([3] + [len(run) + 1 for run in re.findall(r"`+", code)])
         if not code.endswith("\n"):

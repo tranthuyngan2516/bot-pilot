@@ -119,3 +119,8 @@ def test_write(tmp_path):
     assert list(directory.iterdir()) == [path]
     with pytest.raises(ValueError):
         write_article(replace(result, filename="../escape.md"), directory)
+
+
+def test_code_breaks_keep_blank_lines_and_indentation():
+    text = render("<pre><code>first<br>  second<br/><br>last</code></pre>")
+    assert "```\nfirst\n  second\n\nlast\n```" in text

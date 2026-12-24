@@ -32,7 +32,7 @@ class UploadError(GeminiError):
 
 
 def setup_store(client: genai.Client) -> str:
-    """Only the explicit setup command may create a store."""
+    """Reuse the unique BotPilot store or create it once if absent."""
     stores = client.file_search_stores
     with sdk_call("store discovery"):
         matches = [s for s in stores.list() if s.display_name == DISPLAY_NAME]

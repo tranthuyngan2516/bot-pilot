@@ -20,6 +20,8 @@ class Config:
     request_timeout: int
     max_retries: int
     max_uploads_per_run: int = 30
+    chatbot_timeout: int = 45
+    gemini_thinking_level: str = "low"
 
 
 def load_config(env_file: Path = ENV_FILE, *, setup: bool = False) -> Config:
@@ -60,9 +62,15 @@ def load_config(env_file: Path = ENV_FILE, *, setup: bool = False) -> Config:
     except ValueError:
         raise ValueError("ZENDESK_BASE_URL must be an HTTP or HTTPS URL") from None
 
+    thinking = setting("GEMINI_THINKING_LEVEL", "low")
+    if thinking not in {"minimal", "low", "medium", "high"}:
+        raise ValueError("Invalid GEMINI_THINKING_LEVEL")
+
     return Config(
+        chatbot_timeout=integer("CHATBOT_TIMEOUT", "45", 1),
+        gemini_thinking_level=thinking,
         gemini_api_key=api_key,
-        gemini_model=setting("GEMINI_MODEL", "gemini-helium"),
+        gemini_model=setting("GEMINI_MODEL", "gemini-3.5-flash-lite"),
         file_search_store_name=(
             (values.get("FILE_SEARCH_STORE_NAME") or "").strip()
             if setup else setting("FILE_SEARCH_STORE_NAME")

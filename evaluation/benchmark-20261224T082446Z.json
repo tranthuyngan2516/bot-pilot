@@ -1,0 +1,71 @@
+{
+  "question": "How do I add a YouTube video?",
+  "reference_id": "360051014713",
+  "reference_hash": "88c1d93be17198a851afbd756f12eecbf28ad05e605c63f4de48296fb4662f1c",
+  "gap_seconds": 38.367018,
+  "attempts": [
+    {
+      "model": "gemini-3.8-flash",
+      "question": "How do I add a YouTube video?",
+      "started_at": "2026-12-24T08:24:46.571436+00:00",
+      "prompt_sha256": "11ac47018254fd326aa4b1c4c2613a072772b63dfc2eacd7ecfb0367212296c7",
+      "inventory_size": 32,
+      "inventory_seconds": 3.8211128750117496,
+      "store_lookup_seconds": 0.8386734999949113,
+      "thinking_level": "low",
+      "timeout_seconds": 45,
+      "max_retries": 0,
+      "duration_seconds": 1.1447450839914382,
+      "error": "http_503",
+      "generation_seconds": 1.1447450839914382,
+      "completed_at": "2026-12-24T08:24:47.716795+00:00",
+      "cold_seconds": 5.090661874972284
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "question": "How do I add a YouTube video?",
+      "started_at": "2026-12-24T08:25:26.083813+00:00",
+      "prompt_sha256": "11ac47018254fd326aa4b1c4c2613a072772b63dfc2eacd7ecfb0367212296c7",
+      "inventory_size": 32,
+      "inventory_seconds": 3.6553887920454144,
+      "store_lookup_seconds": 0.6468806670745835,
+      "thinking_level": "low",
+      "timeout_seconds": 45,
+      "max_retries": 0,
+      "answer": "To add a YouTube video to OptiSigns, follow these steps:\n\n* Go to **Files/Assets** > **Apps** in the OptiSigns portal.\n* Search for and select the **YouTube** app.\n* Enter a **Name** for your asset and paste your video link (regular, share, or Shorts URL) into the **URL** field.\n* Adjust optional display, audio, or playback settings (such as captions, muting, or start/end times).\n* Click **Save** to store it in your Files/Assets, then deploy it to your screen.\n\nFor more details, check out the full guide here: [How to Use YouTube with OptiSigns](https://support.optisigns.com/hc/en-us/articles/360051014713-How-to-Use-YouTube-with-OptiSigns).",
+      "citations": [
+        "https://support.optisigns.com/hc/en-us/articles/360051014713-How-to-Use-YouTube-with-OptiSigns"
+      ],
+      "grounded": true,
+      "duration_seconds": 13.230798208969645,
+      "token_usage": {
+        "total_input_tokens": 76,
+        "total_output_tokens": 247,
+        "total_tokens": 5757,
+        "total_thought_tokens": 0,
+        "total_tool_use_tokens": 5434,
+        "total_cached_tokens": 0
+      },
+      "file_references": [
+        {
+          "file_name": "360051014713-how-to-use-youtube-with-optisigns.md",
+          "verified_url": "https://support.optisigns.com/hc/en-us/articles/360051014713-How-to-Use-YouTube-with-OptiSigns"
+        }
+      ],
+      "generation_seconds": 13.225081583950669,
+      "validation_seconds": 0.005716625018976629,
+      "completed_at": "2026-12-24T08:25:39.314964+00:00",
+      "cold_seconds": 16.98463866696693
+    }
+  ],
+  "unattempted": [
+    "gemini-3.1-flash-lite"
+  ],
+  "notes": [
+    "Same 32 verified identities and reference hash. SDK 3.12.0. Separate client per model. No generation retries.",
+    "Inventory includes store lookup and paginated inventory validation. Request duration includes Interactions and local handling, excluding inventory. Cold duration also includes initialization. Interactions includes server-side retrieval and transport. No server-only latency is available.",
+    "3.8 returned HTTP 503 before an answer. The failed request elapsed time is not a measured inference time.",
+    "3.5 Flash-Lite gave correct usable steps and a verified link in under 15 seconds of question latency. The name can be customized but is auto-filled. Only the URL is required. The raw answer used a Markdown link; the CLI formats verified Article URL lines.",
+    "The early-stop rule was met. One response cannot establish general reliability or the fastest model."
+  ]
+}
