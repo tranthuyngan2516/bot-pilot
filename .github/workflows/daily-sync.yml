@@ -1,0 +1,120 @@
+name: Daily BotPilot sync
+
+'on':
+  schedule:
+    - cron: '15 0 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Preview changes without uploads or deletions
+        type: boolean
+        required: true
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bot-pilot-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Dispatch event inputs are strings. Only an explicit false enables writes.
+      MODE: ${{ (github.event_name == 'schedule' || github.event.inputs.dry_run == 'false') && 'sync' || 'dry-run' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build local image
+        run: docker build -t bot-pilot:local .
+
+      - name: Prepare private report directory
+        # The image runs as UID 1000. Inherit the runner group for read access.
+        run: sudo install -d -o 1000 -g "$(id -g)" -m 2750 "$RUNNER_TEMP/raw-reports"
+
+      - name: Run BotPilot
+        shell: bash
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          FILE_SEARCH_STORE_NAME: ${{ secrets.FILE_SEARCH_STORE_NAME }}
+          MAX_UPLOADS_PER_RUN: ${{ vars.MAX_UPLOADS_PER_RUN || '30' }}
+        run: |
+          if [[ -z "${GEMINI_API_KEY//[[:space:]]/}" || -z "${FILE_SEARCH_STORE_NAME//[[:space:]]/}" ]]; then
+            echo "::error::Set both GEMINI_API_KEY and FILE_SEARCH_STORE_NAME repository secrets."
+            exit 1
+          fi
+          args=()
+          if [[ "$MODE" != sync ]]; then
+            args+=(--dry-run)
+          fi
+          exec docker run --rm \
+            --env GEMINI_API_KEY --env FILE_SEARCH_STORE_NAME --env MAX_UPLOADS_PER_RUN \
+            --volume "$RUNNER_TEMP/raw-reports:/app/reports" \
+            bot-pilot:local "${args[@]}"
+
+      - name: Prepare sanitized report
+        if: always()
+        shell: bash
+        run: |
+          shopt -s nullglob
+          files=("$RUNNER_TEMP"/raw-reports/sync-*.json)
+          if (( ${#files[@]} != 1 )); then
+            echo "::error::Expected one synchronization report."
+            exit 1
+          fi
+          # Exclude remote names, operation identifiers and free-form errors.
+          jq -e '{
+            run_id, started_at, completed_at, duration_seconds, dry_run, success,
+            source_complete, expected_count, source_count, remote_before, remote_after,
+            active_remote_after, upload_limit, upload_attempts, cleaned_count,
+            cleanup_failure_count,
+            counts: (.counts | {added, updated, unchanged, deferred, failed, pending,
+                               uncertain, planned, source_missing, version_conflict}),
+            outcomes: [.outcomes[] | {article_id, locale, status}]
+          }' "${files[0]}" > "$RUNNER_TEMP/sanitized.tmp"
+          mv "$RUNNER_TEMP/sanitized.tmp" "$RUNNER_TEMP/sync-report.json"
+
+      - name: Publish synchronization report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bot-pilot-sync-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/sync-report.json
+          if-no-files-found: warn
+
+      - name: Summarize run
+        if: always()
+        shell: bash
+        env:
+          STATUS: ${{ job.status }}
+        run: |
+          {
+            echo "## BotPilot · $MODE · $STATUS"
+            echo
+            if [[ -f "$RUNNER_TEMP/sync-report.json" ]]; then
+              jq -r '
+                [
+                  ["Source articles", .source_count],
+                  ["Added", .counts.added],
+                  ["Updated", .counts.updated],
+                  ["Unchanged", .counts.unchanged],
+                  ["Planned", .counts.planned],
+                  ["Deferred", .counts.deferred],
+                  ["Failed", .counts.failed],
+                  ["Pending", .counts.pending],
+                  ["Uncertain", .counts.uncertain],
+                  ["Cleanup failures", .cleanup_failure_count],
+                  ["Active remote documents", .active_remote_after],
+                  ["Duration (seconds)", .duration_seconds]
+                ] | "| Metric | Value |", "|---|---:|", (.[] | "| \(.[0]) | \(.[1] // "unavailable") |")
+              ' "$RUNNER_TEMP/sync-report.json"
+            else
+              echo "Report unavailable. Check the job logs."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
