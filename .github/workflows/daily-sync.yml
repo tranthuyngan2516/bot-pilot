@@ -3,6 +3,7 @@ name: Daily BotPilot sync
 'on':
   schedule:
     - cron: '15 0 * * *'
+    - cron: '30 3 25 12 *'
   workflow_dispatch:
     inputs:
       dry_run:
