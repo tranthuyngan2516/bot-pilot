@@ -1,7 +1,7 @@
 name: Scheduler probe
 on:
   schedule:
-    - cron: '55 3 25 12 *'
+    - cron: '0 4 25 12 *'
     - cron: '7,17,27,37,47,57 4 25 12 *'
   workflow_dispatch:
 permissions: {}
