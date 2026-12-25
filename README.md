@@ -89,7 +89,9 @@ Scheduled at **07:15 AM (UTC+7)** through GitHub Actions.
 
 ## Assistant Demo
 
-![Assistant answering a YouTube support question with a verified citation](docs/screenshots/01-chatbot-youtube-sanity-check.png)
+The assistant was successfully tested in Google AI Studio (Build mode) using the existing Gemini File Search Store.
+
+![Assistant answering a YouTube question with verified citations](docs/screenshots/13b-ai-studio-youtube-citation.png)
 
 The demonstration uses 32 indexed articles. Documents are configured with a maximum chunk size of 512 tokens and 64 overlapping tokens. The exact indexed chunk count is unavailable through the SDK.
 
